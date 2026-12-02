@@ -7,6 +7,11 @@ Build the APK first ([Build an APK](build-an-apk.md)).
 ./scripts/phone.sh             # USB-connected phone (skips emulators)
 ```
 
+The first time the app opens it installs Home and every app from PyPI, a line
+on the screen per package, so the phone or emulator needs the internet then.
+After that it opens straight away, updating first when a package has a new
+release.
+
 On WSL, start the AVD from **Windows** (Device Manager ▶), then talk to it with Windows `adb.exe` (e.g. a `~/bin/adb.exe` symlink to `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`).
 
 ## USB debugging on a Samsung phone (One UI)

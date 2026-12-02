@@ -1,0 +1,168 @@
+name: Release the OmniPython Apps APK
+
+# The template, built as "OmniPython Apps": its main.py installs omnipython-apps
+# from PyPI when the app opens and updates it at every launch, so this APK only
+# needs a new release when the template itself changes.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag to create (blank = build the APK as an artifact only, no release)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04  # p4a bundled libffi autotools predate 24.04 autoconf (LT_SYS_SYMBOL_USCORE)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve release tag
+        id: reltag
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Name the app and give it the release's version
+        # The template's own defaults (PyDevices App, org.pydevices.myapp) are
+        # for the apps people make from it; the published APK is OmniPython
+        # Apps. Its version code grows with the tag, so each release installs
+        # over the last.
+        env:
+          TAG: ${{ steps.reltag.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          path = "p4a_app/buildozer.spec"
+          text = open(path).read()
+          tag = os.environ["TAG"] or "v0.0.0"
+          m = re.match(r"v?(\d+)\.(\d+)\.(\d+)(?:\.dev(\d+)|rc(\d+))?$", tag)
+          if not m:
+              sys.exit(f"tag {tag!r} isn't vX.Y.Z, vX.Y.Z.devN or vX.Y.ZrcN")
+          major, minor, patch, dev, rc = m.groups()
+          version = f"{major}.{minor}.{patch}"
+          code = (int(major) * 10000 + int(minor) * 100 + int(patch)) * 1000
+          code += int(dev) if dev else 500 + int(rc) if rc else 999
+          values = {
+              "title": "OmniPython Apps",
+              "package.name": "omnipythonapps",
+              "version": version,
+              "android.numeric_version": str(code),
+          }
+          for key, value in values.items():
+              line = f"{key} = {value}"
+              pattern = re.compile(rf"^{re.escape(key)}\s*=.*$", re.M)
+              if pattern.search(text):
+                  text = pattern.sub(line, text, count=1)
+              else:
+                  text = text.replace("[buildozer]", f"{line}\n\n[buildozer]", 1)
+          open(path, "w").write(text)
+          print(f"OmniPython Apps {version}, versionCode {code}")
+          PY
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android build tools and NDK
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;25.2.9519653"
+
+      - name: Point buildozer at the setup-android SDK/NDK
+        # buildozer never reads $ANDROID_HOME: it keeps its own copy under
+        # ~/.buildozer unless android.sdk_path and android.ndk_path are set,
+        # so set them, inside [app].
+        run: |
+          awk -v sdk="$ANDROID_HOME" -v ndk="$ANDROID_HOME/ndk/25.2.9519653" '
+            /^\[buildozer\]/ && !done {
+              print "android.sdk_path = " sdk
+              print "android.ndk_path = " ndk
+              print ""
+              done = 1
+            }
+            { print }
+            END { if (!done) { print "error: [buildozer] section not found" > "/dev/stderr"; exit 1 } }
+          ' p4a_app/buildozer.spec > p4a_app/buildozer.spec.tmp
+          mv p4a_app/buildozer.spec.tmp p4a_app/buildozer.spec
+
+          # buildozer looks for sdkmanager at the legacy <sdk>/tools/bin path,
+          # where the runner image has one too old for JDK 17. Point that path
+          # at the modern cmdline-tools.
+          modern_sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | sort -V | tail -1)
+          if [[ -z "$modern_sdkmanager" ]]; then
+            echo "::error::no sdkmanager found under $ANDROID_HOME/cmdline-tools" >&2
+            exit 1
+          fi
+          rm -rf "$ANDROID_HOME/tools"
+          ln -sfn "$(dirname "$(dirname "$modern_sdkmanager")")" "$ANDROID_HOME/tools"
+          "$ANDROID_HOME/tools/bin/sdkmanager" --version
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Build the APK
+        run: ./build_android.sh -y
+
+      - name: Sign the APK with the project key
+        # Every release is signed with the same key, so a new APK installs over
+        # the last one. With no key the build fails here rather than ship an
+        # APK that can't update anything.
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_TEMPLATE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEMPLATE_KEYSTORE_PASSWORD }}
+          TAG: ${{ steps.reltag.outputs.tag }}
+        run: |
+          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::the ANDROID_TEMPLATE_KEYSTORE_B64 and ANDROID_TEMPLATE_KEYSTORE_PASSWORD secrets must both be set" >&2
+            exit 1
+          fi
+          mkdir -p dist
+          apk="dist/omnipython-apps-${TAG:-build}.apk"
+          cp "$(ls -t p4a_app/bin/*.apk | head -n 1)" "$apk"
+          ks="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$apksigner" sign --ks "$ks" --ks-key-alias omnipythonapps \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD "$apk"
+          rm -f "$ks"
+          "$apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256'
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: omnipython-apps-apk
+          path: dist/*.apk
+
+      - name: Create Release
+        if: steps.reltag.outputs.tag != ''
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.reltag.outputs.tag }}
+          files: dist/*.apk
+          prerelease: ${{ contains(steps.reltag.outputs.tag, '.dev') || contains(steps.reltag.outputs.tag, 'rc') }}
+          body: |
+            OmniPython Apps for Android phones and TVs (arm64 and x86_64). The first time it opens it installs Home and every app from PyPI, so it needs the internet then; after that it updates them each time it opens.
+          generate_release_notes: true

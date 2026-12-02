@@ -29,8 +29,7 @@ Create a TV AVD (example, API 34 x86_64):
   emulator -avd pydevices_examples_tv_api34 &
 
 Then re-run this script. Leanback intent is in p4a_app/intent_filters_tv.xml.
-For a landscape 10-foot framebuffer, import board_config_tv in main.py before
-paint (sets OMNIPYTHON_WIDTH/HEIGHT), then rebuild.
+On a TV, main.py sets a landscape 1280x720 screen before anything draws.
 EOF
   exit 0
 fi
