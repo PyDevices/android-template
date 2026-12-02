@@ -7,7 +7,7 @@ Almost everything you customize for your APK lives under **`p4a_app/`**:
 | What opens, and what's installed from PyPI | [`p4a_app/main.py`](../../p4a_app/main.py): `launch()` and `PACKAGES` |
 | Title, package id, orientation, version, permissions, `requirements` | [`p4a_app/buildozer.spec`](../../p4a_app/buildozer.spec) |
 | Icon / presplash | [`p4a_app/icon.png`](../../p4a_app/icon.png) (paths in the spec) |
-| Display size, rotation, scale | `OMNIPYTHON_WIDTH`, `OMNIPYTHON_HEIGHT`, `OMNIPYTHON_ROTATION`, `OMNIPYTHON_SCALE` in `os.environ`, set in `main.py` before anything draws |
+| Display size, rotation, scale | The panel fills the screen less its system bars, at `OMNIPYTHON_SCALE` (2 by default). For a fixed size set `OMNIPYTHON_WIDTH` and `OMNIPYTHON_HEIGHT` in `os.environ` in `main.py` before anything draws; `OMNIPYTHON_ROTATION` turns it |
 
 ## Your own code
 
