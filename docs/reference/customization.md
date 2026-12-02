@@ -24,7 +24,7 @@ The template starts as one file, but nothing keeps it that way.
 - **A package built into the APK**: add it to `requirements` in
   `buildozer.spec`. python-for-android builds it, from its own recipe if it has
   one, and `main.py` then never installs it. That's the way for a package with
-  no Android wheel, as numpy is here. It updates only when you build again.
+  no Android wheel, as numpy, Pillow and freetype-py are here. It updates only when you build again.
 - **Your own program instead of Home**: change `launch()` in `main.py` to start
   it. Remove `omnipython-apps` from `PACKAGES` too if your program doesn't need
   the apps.

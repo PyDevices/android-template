@@ -1,7 +1,8 @@
 # How android-template builds an APK
 
 The APK carries only what pip can't install on a phone: CPython, SDL2,
-pip, pyjnius and numpy, built by python-for-android with its SDL2 bootstrap.
+pip, pyjnius, and numpy, Pillow and freetype-py, which have no Android wheel
+on PyPI. python-for-android builds them with its SDL2 bootstrap.
 Everything else comes from PyPI when the app opens, so the same APK keeps
 running the newest apps without a rebuild.
 
@@ -11,7 +12,8 @@ p4a_app/main.py + buildozer.spec
       build_android.sh
              |
  Buildozer / python-for-android
-             |-- CPython, SDL2, pip, pyjnius, numpy
+             |-- CPython, SDL2, pip, pyjnius,
+             |   numpy, Pillow, freetype-py
              v
             APK  ---- first launch ---->  PyPI: omnipython-apps
                                           and what it needs
@@ -33,10 +35,9 @@ becomes the one in use only when it's complete, so an install cut off half way
 leaves the last one working. With no network, the app opens what it has; the
 very first launch waits for one, and says so.
 
-PyPI has no Android wheel of scipy, Pillow, freetype-py or zeroconf, so the app
-leaves them out. Wake says it can't run without scipy, and mDNS discovery
-falls back to its own search. numpy has none either, which is why it's built
-into the APK.
+Two packages the apps can use have no Android wheel and no python-for-android
+build here, so the app leaves them out: scipy, so Wake says it can't run, and
+zeroconf, so media links find each other by SSDP rather than mDNS.
 
 ## The one file
 

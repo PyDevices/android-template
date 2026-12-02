@@ -33,11 +33,11 @@ PACKAGES = ("omnipython-apps",)
 
 #: Projects PyPI has no Android wheel for. The app leaves them out, and the
 #: features that need them say they're missing.
-LEFT_OUT = {"scipy", "pillow", "freetype-py", "zeroconf"}
+LEFT_OUT = {"scipy", "zeroconf"}
 
 #: Projects buildozer.spec's ``requirements`` builds into the APK. On a phone
 #: the app asks Python which those are; ``--plan`` on a computer uses this.
-IN_APK = {"numpy", "pip", "setuptools", "pyjnius"}
+IN_APK = {"numpy", "pillow", "freetype-py", "pip", "setuptools", "pyjnius", "android"}
 
 #: The projects the app picks versions for itself, from their names: the
 #: newest release that has a wheel for the phone, development releases too.
@@ -346,7 +346,8 @@ class Screen:
 
         event = usdl2.SDL_Event()
         while usdl2.SDL_PollEvent(event):
-            if event.type in (usdl2.SDL_QUIT, usdl2.SDL_APP_TERMINATING):
+            # SDL_QUIT, and SDL_APP_TERMINATING, which usdl2 doesn't name.
+            if event.type in (usdl2.SDL_QUIT, 0x101):
                 raise SystemExit(0)
 
     def wait(self, seconds):
@@ -517,7 +518,27 @@ def main():
         files = os.environ.get("ANDROID_PRIVATE") or os.getcwd()
         setup_android(files)
         update(Store(os.path.join(files, "pypi")))
+        try:
+            launch()
+        except Exception:
+            show_error(traceback.format_exc())
+        return
     launch()
+
+
+def show_error(text):
+    """Leave *text* on the screen, where a phone with no terminal can read it."""
+    print(text)
+    screen = Screen()
+    try:
+        screen.open()
+    except Exception:
+        toast(text.strip().splitlines()[-1])
+    screen.say("Home couldn't start:")
+    for line in text.strip().splitlines()[-12:]:
+        screen.say(line)
+    while True:
+        screen.wait(3600)
 
 
 if __name__ == "__main__":

@@ -10,11 +10,13 @@ icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/icon.png
 version = 0.1.0
 # Only what pip can't install on the phone: Python, SDL2 (libSDL2.so for
-# usdl2), pip itself, pyjnius, and numpy, which has no Android wheel on PyPI.
-# main.py installs omnipython-apps and the rest from PyPI when the app opens.
+# usdl2), pip itself, pyjnius, and the packages PyPI has no Android wheel
+# of: numpy, Pillow and freetype-py (ttfio, so Home's icons), with p4a's
+# android module, which freetype-py finds its library through. main.py
+# installs omnipython-apps and the rest from PyPI when the app opens.
 # Add a package here to build it into the APK instead; main.py then leaves
 # it alone.
-requirements = python3,sdl2,setuptools,pip,pyjnius,numpy
+requirements = python3,sdl2,setuptools,pip,pyjnius,android,numpy,Pillow,freetype-py
 # Both aspects allowed in the manifest; AndroidSDLDisplay then locks to fixed
 # LANDSCAPE or PORTRAIT from logical size (tilt does nothing).
 orientation = portrait,landscape

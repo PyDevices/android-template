@@ -10,9 +10,9 @@ Prerequisites: [Android SDK + NDK](https://python-for-android.readthedocs.io/en/
 ./scripts/emulator.sh
 ```
 
-[`build_android.sh`](../../build_android.sh) creates `.venv/`, installs the host tools from [`requirements-dev.txt`](../../requirements-dev.txt), and runs Buildozer. The APK carries CPython, SDL2, pip, pyjnius and numpy; `main.py` installs the rest from PyPI when the app opens, so you build again only when you change `p4a_app/` or `buildozer.spec`, not when a package has a new release. Package id: **`org.pydevices.myapp`**. App label comes from `title` in `p4a_app/buildozer.spec` (`PyDevices App` by default).
+[`build_android.sh`](../../build_android.sh) creates `.venv/`, installs the host tools from [`requirements-dev.txt`](../../requirements-dev.txt), and runs Buildozer. The APK carries CPython, SDL2, pip, pyjnius, numpy, Pillow and freetype-py; `main.py` installs the rest from PyPI when the app opens, so you build again only when you change `p4a_app/` or `buildozer.spec`, not when a package has a new release. Package id: **`org.pydevices.myapp`**. App label comes from `title` in `p4a_app/buildozer.spec` (`PyDevices App` by default).
 
-The first build compiles CPython, SDL2 and numpy for two architectures and takes a while; later builds reuse them.
+The first build compiles CPython, SDL2, numpy and Pillow for two architectures and takes a while; later builds reuse them.
 
 ## Building from a second checkout
 

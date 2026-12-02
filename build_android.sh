@@ -26,7 +26,8 @@
 #   JAVA_HOME           JDK for Android tooling (auto-detected from java on PATH when unset)
 #   ALLOW_CLEAN         Set to 1 to permit clean/distclean args (default: refuse)
 #
-# The APK carries Python, SDL2, pip, pyjnius and numpy. p4a_app/main.py
+# The APK carries Python, SDL2, pip, pyjnius, numpy, Pillow and freetype-py.
+# p4a_app/main.py
 # installs everything else from PyPI on the phone when the app opens.
 set -euo pipefail
 
