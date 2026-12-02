@@ -5,8 +5,7 @@ name: Template check
 # for what that costs) which is too heavy for a check that runs on every
 # push/PR to this template. This workflow only checks the things that don't
 # need that toolchain: script syntax, buildozer.spec parses, and every
-# p4a_recipes pin actually resolves on PyPI (the check that would have
-# caught the pydevices==0.0.17 / omnipython-palettes==0.0.8 pin rot).
+# package main.py installs on a phone has an Android wheel on PyPI today.
 
 # Documentation-only changes can't change this result, so they don't run it.
 on:
@@ -54,5 +53,7 @@ jobs:
           print('buildozer.spec OK:', dict(c['app']).get('package.name'))
           "
 
-      - name: Verify p4a_recipes pins resolve on PyPI
-        run: python3 scripts/check_recipe_pins.py
+      - name: Everything main.py installs has an Android wheel
+        # The same resolution the phone makes, for an arm64 phone. It fails
+        # when a package the apps need has no wheel the phone can install.
+        run: python3 p4a_app/main.py --plan

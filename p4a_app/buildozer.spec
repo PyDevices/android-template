@@ -9,10 +9,12 @@ source.main = main.py
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/icon.png
 version = 0.1.0
-# Standalone LVGL launcher + baked PyPI stack. Native: pygraphics /
-# omnipython-lvgl Android wheels. omnipython-desktop ships usdl2 + board_config;
-# p4a sdl2 bootstrap provides libSDL2.so.
-requirements = python3,sdl2,setuptools,pip,pyjnius,omnipython,omnipython-audiodsp,omnipython-audioinstruments,omnipython-audioeffects,omnipython-pygraphics,omnipython-palettes,omnipython-pdwidgets,omnipython-desktop,omnipythonlvgl
+# Only what pip can't install on the phone: Python, SDL2 (libSDL2.so for
+# usdl2), pip itself, pyjnius, and numpy, which has no Android wheel on PyPI.
+# main.py installs omnipython-apps and the rest from PyPI when the app opens.
+# Add a package here to build it into the APK instead; main.py then leaves
+# it alone.
+requirements = python3,sdl2,setuptools,pip,pyjnius,numpy
 # Both aspects allowed in the manifest; AndroidSDLDisplay then locks to fixed
 # LANDSCAPE or PORTRAIT from logical size (tilt does nothing).
 orientation = portrait,landscape
@@ -29,7 +31,8 @@ android.bootstrap = sdl2
 # mediaPlayback FGS + notifications (Android 14+/17 AudioHardening).
 android.permissions = INTERNET,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,WAKE_LOCK
 # Keep-alive service so USAGE_MEDIA OpenSL is not silenced when hardened.
-services = mediaplayback:./services/mediaplayback.py:foreground:foregroundServiceType=mediaPlayback
+# main.py is the service too: started as one, it only waits.
+services = mediaplayback:./main.py:foreground:foregroundServiceType=mediaPlayback
 # Keep local SDK/NDK; do not re-run sdkmanager updates every build.
 android.skip_update = True
 
@@ -40,11 +43,8 @@ android.manifest.intent_filters = %(source.dir)s/intent_filters_tv.xml
 # (android.features alone forces required=true).
 android.extra_manifest_xml = %(source.dir)s/tv_features.xml
 
-# Thin PyProjectRecipe wrappers that install the pinned PyPI wheels.
+# pip from its PyPI wheel, for main.py's installs on the phone.
 p4a.local_recipes = ../p4a_recipes
-# Refuses a dist whose Python packages differ from the recipe pins
-# (see scripts/p4a_hook.py).
-p4a.hook = ../scripts/p4a_hook.py
 
 [buildozer]
 log_level = 2

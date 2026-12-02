@@ -6,13 +6,12 @@ anything larger than a fix.
 
 ## Where a change goes
 
-[`build_android.sh`](build_android.sh), [`p4a_recipes/`](p4a_recipes/) and most of [`scripts/`](scripts/) are shared with
+[`build_android.sh`](build_android.sh), [`p4a_recipes/pip`](p4a_recipes/pip/) and most of [`scripts/`](scripts/) are shared with
 [android-runner](https://github.com/PyDevices/android-runner), which builds the
 generic Runner APK. Change the shared files there first, then copy the change
-here. They are copies, not links, and they are not all identical: `scripts/`
-differs in `install_apk_main.sh`, `p4a_hook.py` and `test_desktop.sh`, and
-[`scripts/check_recipe_pins.py`](scripts/check_recipe_pins.py) exists only in this repository. Compare the two
-trees before you copy.
+here. They are copies, not links, and they are not identical: this
+repository's `build_android.sh` has no gallery sync or local-module shadows,
+and `scripts/test_desktop.sh` is its own. Compare the two trees before you copy.
 
 `p4a_app/` is this repository's own.
 
@@ -20,25 +19,24 @@ trees before you copy.
 
 CI runs shellcheck on `build_android.sh` and `scripts/*.sh`, checks that
 [`p4a_app/buildozer.spec`](p4a_app/buildozer.spec) parses and has `title`, `package.name`,
-`package.domain` and `version`, and checks that every pin in `p4a_recipes/`
-resolves on PyPI. It doesn't build an APK. Run the same checks yourself:
+`package.domain` and `version`, and runs `main.py --plan`, which fails when a
+package the app installs has no wheel a phone can use. It doesn't build an
+APK. Run the same checks yourself:
 
 ```bash
 shellcheck build_android.sh scripts/*.sh
-python3 scripts/check_recipe_pins.py
+python3 p4a_app/main.py --plan
 ./scripts/test_desktop.sh
 ```
 
-A change to the packaging layer also needs a real build: see
-[Build an APK](docs/guides/build-an-apk.md).
+A change to `main.py` or the packaging layer also needs a real build on a
+phone or emulator: see [Build an APK](docs/guides/build-an-apk.md).
 
-## Pins
+## Releases
 
-When you add a runtime dependency, add or update its recipe in `p4a_recipes/`
-and the `requirements` line in `p4a_app/buildozer.spec` together, then run
-`python3 scripts/check_recipe_pins.py`. The default build installs from
-PyPI; don't make `--local-modules` the normal path or commit the shadow
-copies it creates.
+A `v*` tag builds the APK as OmniPython Apps, signs it with the project key and
+attaches it to a GitHub Release ([`release.yml`](.github/workflows/release.yml)).
+The version code comes from the tag, so each release installs over the last.
 
 ## Docs
 

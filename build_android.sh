@@ -7,8 +7,6 @@
 # Options:
 #   -y, --yes, --no-prompt   Keep the current buildozer.spec title (no prompt)
 #   --title NAME             Set the launcher title (no prompt)
-#   --local-modules          Shadow the PyPI wheels with local displaydev/usdl2/audio
-#                            (same as ANDROID_DEBUG_LOCAL_MODULES=1)
 #   -h, --help               Show this help
 #
 # Interactive builds prompt for the launcher title (buildozer.spec `title`),
@@ -27,16 +25,9 @@
 #   ANDROID_NDK_HOME    Android NDK (auto-detected under $ANDROID_HOME/ndk when unset)
 #   JAVA_HOME           JDK for Android tooling (auto-detected from java on PATH when unset)
 #   ALLOW_CLEAN         Set to 1 to permit clean/distclean args (default: refuse)
-#   ANDROID_DEBUG_LOCAL_MODULES
-#                       Set to 1 to sync local displaydev/, usdl2.py, and
-#                       Android audio modules into p4a_app/ (debug only).
-#                       Default (unset/0): remove those shadows so the PyPI
-#                       omnipython + omnipython-desktop wheels win.
 #
-# Runtime deps are installed from PyPI via p4a PyProjectRecipe wrappers in p4a_recipes/.
-# Before packaging, syncs sibling gallery/lib/utils → p4a_app/utils and overlays
-# omnipython lib/omip.py (override with OMNIPYTHON_EXAMPLES_UTILS and
-# OMNIPYTHON_PRODUCT_ROOT). Excludes spotapi symlink, __pycache__, *.md, *.sh.
+# The APK carries Python, SDL2, pip, pyjnius and numpy. p4a_app/main.py
+# installs everything else from PyPI on the phone when the app opens.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -50,15 +41,13 @@ PIP="$VENV_DIR/bin/pip"
 BUILDOZER="$VENV_DIR/bin/buildozer"
 
 usage() {
-    sed -n '2,38p' "$0" | sed 's/^# \?//'
+    sed -n '2,30p' "$0" | sed 's/^# \?//'
     exit "${1:-0}"
 }
 
 NO_PROMPT=0
 APP_TITLE=""
 BUILDOZER_ARGS=()
-# 1 = sync local displaydev/usdl2/audio into p4a_app (debug). Default: PyPI only.
-ANDROID_DEBUG_LOCAL_MODULES="${ANDROID_DEBUG_LOCAL_MODULES:-0}"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -67,10 +56,6 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes|--no-prompt)
             NO_PROMPT=1
-            shift
-            ;;
-        --local-modules)
-            ANDROID_DEBUG_LOCAL_MODULES=1
             shift
             ;;
         --title)
@@ -218,125 +203,6 @@ setup_android_env() {
     export PATH="$VENV_DIR/bin:$PATH"
 }
 
-sync_utils_from_examples() {
-    # Bake gallery's app helpers, then overlay the product-owned omip.
-    local src="${OMNIPYTHON_EXAMPLES_UTILS:-$SCRIPT_DIR/../gallery/lib/utils}"
-    local hw="${OMNIPYTHON_PRODUCT_ROOT:-$SCRIPT_DIR/../omnipython}"
-    local dst="$APP_DIR/utils"
-    mkdir -p "$dst"
-    if [[ -d "$src" ]]; then
-        echo "==> Syncing utils from $src -> $dst"
-        rsync -a --delete \
-            --exclude '__pycache__/' \
-            --exclude 'spotapi' \
-            --exclude '*.md' \
-            --exclude '*.sh' \
-            --delete-excluded \
-            "$src/" "$dst/"
-        require_file "$dst/tft_config.py" "synced utils/tft_config.py"
-        require_dir "$dst/fonts" "synced utils/fonts"
-    else
-        echo "==> Skipping the gallery utils sync (missing $src)" >&2
-    fi
-    require_file "$dst/path.py" "p4a_app/utils/path.py"
-    # omip comes from omnipython on every build, gallery or not: an app that
-    # installs packages uses it, and a stale copy can't reach the index.
-    require_file "$hw/lib/omip.py" "omnipython lib/omip.py"
-    rsync -a "$hw/lib/omip.py" "$dst/omip.py"
-    require_file "$dst/omip.py" "synced utils/omip.py"
-}
-
-clear_android_local_module_shadows() {
-    # Remove app-root shadows so site-packages (PyPI) win.
-    local path
-    for path in \
-        "$APP_DIR/displaydev" \
-        "$APP_DIR/boarddev.py" \
-        "$APP_DIR/usdl2.py" \
-        "$APP_DIR/audiodev" \
-        "$APP_DIR/androidaudio_session.py" \
-        "$APP_DIR/sdl2audio.py" \
-        "$APP_DIR/audiodev.py"
-    do
-        if [[ -e "$path" || -L "$path" ]]; then
-            echo "==> Removing local module shadow: $path"
-            rm -rf "$path"
-        fi
-    done
-}
-
-sync_android_audio_modules() {
-    # Debug only: shadow the PyPI omnipython audiodev modules.
-    local hw="${OMNIPYTHON_PRODUCT_ROOT:-$SCRIPT_DIR/../omnipython}"
-    local audio_src="$hw/lib/audiodev"
-    if [[ ! -f "$audio_src/__init__.py" || ! -f "$audio_src/sdl2_audio.py" ]]; then
-        echo "==> Skipping Android audio sync (missing $audio_src)" >&2
-        return 0
-    fi
-    echo "==> Syncing Android audiodev package from $audio_src -> $APP_DIR/audiodev"
-    mkdir -p "$APP_DIR/audiodev"
-    rsync -a --delete \
-        --exclude '__pycache__/' \
-        --exclude '*.md' \
-        --delete-excluded \
-        "$audio_src/" "$APP_DIR/audiodev/"
-    require_file "$APP_DIR/audiodev/__init__.py" "synced audiodev/__init__.py"
-    require_file "$APP_DIR/audiodev/sdl2_audio.py" "synced audiodev/sdl2_audio.py"
-    require_file "$APP_DIR/audiodev/android_audio.py" "synced audiodev/android_audio.py"
-}
-
-sync_android_display_modules() {
-    # Debug only: shadow the PyPI displaydev / boarddev / usdl2 (omnipython-desktop).
-    local hw="${OMNIPYTHON_PRODUCT_ROOT:-$SCRIPT_DIR/../omnipython}"
-    local disp_src="$hw/lib/displaydev"
-    local usdl2_src="$hw/utils/usdl2.py"
-    # displaydev reads its OMNIPYTHON_* settings through boarddev's env
-    # helpers, so a local displaydev needs the local boarddev beside it: an
-    # older published boarddev has no env_int.
-    local boarddev_src="$hw/lib/boarddev.py"
-    if [[ -d "$disp_src" ]]; then
-        echo "==> Syncing displaydev from $disp_src -> $APP_DIR/displaydev"
-        mkdir -p "$APP_DIR/displaydev"
-        rsync -a --delete \
-            --exclude '__pycache__/' \
-            --exclude '*.md' \
-            --delete-excluded \
-            "$disp_src/" "$APP_DIR/displaydev/"
-        require_file "$APP_DIR/displaydev/androidsdl.py" "synced displaydev/androidsdl.py"
-        require_file "$APP_DIR/displaydev/auto.py" "synced displaydev/auto.py"
-    else
-        echo "==> Skipping displaydev sync (missing $disp_src)" >&2
-    fi
-    if [[ -f "$boarddev_src" ]]; then
-        echo "==> Syncing boarddev from $boarddev_src -> $APP_DIR"
-        cp -f "$boarddev_src" "$APP_DIR/boarddev.py"
-        require_file "$APP_DIR/boarddev.py" "synced boarddev.py"
-    else
-        echo "==> Skipping boarddev sync (missing $boarddev_src)" >&2
-    fi
-    if [[ -f "$usdl2_src" ]]; then
-        echo "==> Syncing usdl2 from $usdl2_src -> $APP_DIR"
-        cp -f "$usdl2_src" "$APP_DIR/usdl2.py"
-        require_file "$APP_DIR/usdl2.py" "synced usdl2.py"
-    else
-        echo "==> Skipping usdl2 sync (missing $usdl2_src)" >&2
-    fi
-}
-
-maybe_sync_android_local_modules() {
-    case "${ANDROID_DEBUG_LOCAL_MODULES}" in
-        1|true|TRUE|yes|YES)
-            echo "==> ANDROID_DEBUG_LOCAL_MODULES=1: syncing local displaydev/boarddev/usdl2/audio"
-            sync_android_audio_modules
-            sync_android_display_modules
-            ;;
-        *)
-            echo "==> Using PyPI omnipython + omnipython-desktop (no local module shadows)"
-            clear_android_local_module_shadows
-            ;;
-    esac
-}
-
 ensure_build_venv
 setup_android_env
 
@@ -344,8 +210,6 @@ require_dir "$APP_DIR" "p4a_app"
 require_dir "$SCRIPT_DIR/p4a_recipes" "p4a_recipes"
 require_file "$APP_DIR/main.py" "p4a_app/main.py"
 require_file "$SPEC" "p4a_app/buildozer.spec"
-sync_utils_from_examples
-maybe_sync_android_local_modules
 
 resolve_app_title() {
     local default title input
@@ -377,7 +241,6 @@ resolve_app_title
 
 echo "==> Building Android APK in $APP_DIR"
 echo "    venv=$VENV_DIR"
-echo "    ANDROID_DEBUG_LOCAL_MODULES=$ANDROID_DEBUG_LOCAL_MODULES"
 echo "    ANDROID_HOME=$ANDROID_HOME"
 if [[ -n "${ANDROID_NDK_HOME:-}" ]]; then
     echo "    ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
@@ -394,12 +257,6 @@ else
 fi
 
 cd "$APP_DIR"
-# p4a keeps older installed package versions and reuses an existing dist whose
-# bundle was built from them; drop whatever no longer matches the recipe pins
-# (not the compiled python3/sdl2 caches) so the APK carries only this build.
-if [[ -d "$APP_DIR/.buildozer/android/platform" ]]; then
-    "$PYTHON" "$SCRIPT_DIR/scripts/stale_dist.py" prune "$APP_DIR/.buildozer/android/platform"
-fi
 BUILD_START_MARK=$(mktemp "${TMPDIR:-/tmp}/android-template-build.XXXXXX")
 trap 'rm -f "$BUILD_START_MARK"' EXIT
 # Always "android debug" — never "android clean". Extra args are flags only.

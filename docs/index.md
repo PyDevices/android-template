@@ -16,6 +16,6 @@
 
 **How it works**
 
-- [How android-template builds an APK](how-it-works/index.md)
+- [How android-template builds an APK, and what happens when the app opens](how-it-works/index.md)
 
 Working on the template itself is covered in [CONTRIBUTING.md](../CONTRIBUTING.md).

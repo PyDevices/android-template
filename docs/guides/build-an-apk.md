@@ -2,8 +2,6 @@
 
 Prerequisites: [Android SDK + NDK](https://python-for-android.readthedocs.io/en/latest/quickstart.html), Ubuntu/WSL build tools (`git`, `zip`, `openjdk-17-jdk`, `autoconf`, …). Tooling already downloaded by buildozer lives under `~/.buildozer/android/platform/` by default.
 
-A practical workflow is to iterate on the app logic first, then only change the packaging layer when you need a new dependency or a different build setting. In most cases that means editing **[`p4a_app/main.py`](../../p4a_app/main.py)** (app entry — this is the whole app, there is no separate boot/launcher split here) and **[`p4a_app/buildozer.spec`](../../p4a_app/buildozer.spec)** or **[`p4a_recipes/`](../../p4a_recipes/)** when the APK’s runtime package list changes. Display wiring comes from the PyPI **omnipython-desktop** (`board_config` + pure-Python `usdl2`); do not add a local `board_config.py` that shadows it.
-
 ```bash
 ./build_android.sh              # prompts for app title (Enter = current)
 ./build_android.sh -y           # keep current title (CI / automation)
@@ -12,7 +10,9 @@ A practical workflow is to iterate on the app logic first, then only change the 
 ./scripts/emulator.sh
 ```
 
-[`build_android.sh`](../../build_android.sh) creates `.venv/` and installs host deps from [`requirements-dev.txt`](../../requirements-dev.txt). It rsyncs sibling `gallery/lib/utils/` into [`p4a_app/utils/`](../../p4a_app/utils/), then overlays `omnipython/lib/omip.py`, and stops if that file is missing. Override the sources with `OMNIPYTHON_EXAMPLES_UTILS` and `OMNIPYTHON_PRODUCT_ROOT`. Runtime distributions (**omnipython-desktop**, **omnipython-pygraphics**, …) come from PyPI via `p4a_recipes/`. For local iteration only, pass `--local-modules` (or `ANDROID_DEBUG_LOCAL_MODULES=1`) to shadow the `displaydev/`, `boarddev.py`, `usdl2.py`, and `audiodev/` imports from sibling checkouts into `p4a_app/`; default builds remove those shadows. Package id: **`org.pydevices.myapp`**. App label comes from `title` in `p4a_app/buildozer.spec` (`PyDevices App` by default).
+[`build_android.sh`](../../build_android.sh) creates `.venv/`, installs the host tools from [`requirements-dev.txt`](../../requirements-dev.txt), and runs Buildozer. The APK carries CPython, SDL2, pip, pyjnius and numpy; `main.py` installs the rest from PyPI when the app opens, so you build again only when you change `p4a_app/` or `buildozer.spec`, not when a package has a new release. Package id: **`org.pydevices.myapp`**. App label comes from `title` in `p4a_app/buildozer.spec` (`PyDevices App` by default).
+
+The first build compiles CPython, SDL2 and numpy for two architectures and takes a while; later builds reuse them.
 
 ## Building from a second checkout
 
@@ -23,10 +23,6 @@ Copying `p4a_app/.buildozer` from another checkout saves the full recipe build, 
 ```bash
 sed -i "s#<old checkout>#<new checkout>#g" p4a_app/.buildozer/android/platform/build-arm64-v8a/dists/<dist>/dist_info.json
 ```
-
-## After you change a recipe's pin
-
-Just build again. p4a matches an existing dist by its recipe names alone and keeps older installed versions beside newer ones, so on its own it would repackage whatever it installed last time. `build_android.sh` drops any cached package (and the dist built from it) whose version isn't the pin in `p4a_recipes/`, and the p4a hook ([`scripts/p4a_hook.py`](../../scripts/p4a_hook.py), wired in by `p4a.hook` in `buildozer.spec`) fails the build if the dist still differs from the pins. Every Python recipe that moved reinstalls; the compiled ones (CPython, SDL2) are reused. [`scripts/stale_dist.py`](../../scripts/stale_dist.py) holds the logic if you want to run `prune` or `check` by hand.
 
 To see what an APK carries, list the dist-info folders in its bundle:
 
