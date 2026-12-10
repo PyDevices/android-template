@@ -342,12 +342,12 @@ class Screen:
             self.draw()
         if self.display is None:
             return
-        import usdl2
+        import _sdl2
 
-        event = usdl2.SDL_Event()
-        while usdl2.SDL_PollEvent(event):
-            # SDL_QUIT, and SDL_APP_TERMINATING, which usdl2 doesn't name.
-            if event.type in (usdl2.SDL_QUIT, 0x101):
+        event = _sdl2.SDL_Event()
+        while _sdl2.SDL_PollEvent(event):
+            # SDL_QUIT, and SDL_APP_TERMINATING, which _sdl2 doesn't name.
+            if event.type in (_sdl2.SDL_QUIT, 0x101):
                 raise SystemExit(0)
 
     def wait(self, seconds):
