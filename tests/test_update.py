@@ -63,7 +63,7 @@ class Update(unittest.TestCase):
                 mock.patch.object(main, "built_in", lambda: set()),
                 mock.patch.object(main, "resolve", lambda *a: (pins, [])),
                 mock.patch.object(main, "pip_install", lambda *a, **k: None),
-                mock.patch.object(main.ctypes, "CDLL", lambda name: sdl or SDL()),
+                mock.patch("ctypes.CDLL", lambda name: sdl or SDL()),
             ):
                 main.update(self.store)
         finally:
