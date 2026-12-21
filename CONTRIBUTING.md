@@ -20,12 +20,15 @@ and `scripts/test_desktop.sh` is its own. Compare the two trees before you copy.
 CI runs shellcheck on `build_android.sh` and `scripts/*.sh`, checks that
 [`p4a_app/buildozer.spec`](p4a_app/buildozer.spec) parses and has `title`, `package.name`,
 `package.domain` and `version`, and runs `main.py --plan`, which fails when a
-package the app installs has no wheel a phone can use. It doesn't build an
+package the app installs has no wheel a phone can use. It also runs
+[`tests/test_update.py`](tests/test_update.py), which updates to packages that
+lack what `main.py` draws with. It doesn't build an
 APK. Run the same checks yourself:
 
 ```bash
 shellcheck build_android.sh scripts/*.sh
 python3 p4a_app/main.py --plan
+python3 tests/test_update.py
 ./scripts/test_desktop.sh
 ```
 

@@ -17,6 +17,7 @@ packages already installed, and ``python main.py --plan`` prints what a phone
 would install, without installing anything.
 """
 
+import ctypes
 import importlib
 import json
 import os
@@ -291,21 +292,35 @@ def pip_install(folder, wanted, say, deps=False):
 
 
 class Screen:
-    """Lines of text on the display while packages install."""
+    """Lines of text on the display while packages install.
+
+    The packages it draws with are newer than this file after an update, so it
+    may find something it used gone from them. It then stops drawing, and the
+    install goes on without it.
+    """
 
     SCALE = 2
+    #: SDL_QUIT and SDL_APP_TERMINATING.
+    CLOSING = (0x100, 0x101)
 
     def __init__(self):
         self.lines = []
         self.display = None
+        self.sdl = None
         self.dirty = False
         self.main = threading.current_thread()
 
     def open(self):
         """Start drawing, once the display packages are importable."""
-        import pygraphics
-        from board_config import display_drv
+        try:
+            import pygraphics
+            from board_config import display_drv
 
+            # The APK's own SDL, so its events don't depend on what's installed.
+            self.sdl = ctypes.CDLL("libSDL2.so")
+        except Exception:
+            traceback.print_exc()
+            return
         self.pygraphics = pygraphics
         self.display = display_drv
         self.draw()
@@ -317,11 +332,23 @@ class Screen:
         if threading.current_thread() is self.main:
             self.draw()
 
+    def stop(self, text):
+        """Say *text*, the last thing the user will see, in a toast if nothing draws."""
+        self.say(text)
+        if self.display is None:
+            toast(text)
+
     def draw(self):
-        d = self.display
         self.dirty = False
-        if d is None:
+        if self.display is None:
             return
+        try:
+            self._paint(self.display)
+        except Exception:
+            traceback.print_exc()
+            self.display = None
+
+    def _paint(self, d):
         row = 10 * self.SCALE
         per_line = max(8, (d.width - 2 * row) // (8 * self.SCALE))
         shown = []
@@ -340,14 +367,12 @@ class Screen:
         """Draw what's new and answer Android's window events."""
         if self.dirty:
             self.draw()
-        if self.display is None:
+        if self.sdl is None:
             return
-        import _sdl2
-
-        event = _sdl2.SDL_Event()
-        while _sdl2.SDL_PollEvent(event):
-            # SDL_QUIT, and SDL_APP_TERMINATING, which _sdl2 doesn't name.
-            if event.type in (_sdl2.SDL_QUIT, 0x101):
+        # An SDL_Event is 56 bytes, and starts with its type.
+        event = (ctypes.c_uint32 * 32)()
+        while self.sdl.SDL_PollEvent(event):
+            if event[0] in self.CLOSING:
                 raise SystemExit(0)
 
     def wait(self, seconds):
@@ -479,8 +504,8 @@ def update(store):
             screen.run(install)
         except Exception as e:
             traceback.print_exc()
-            screen.say("The install stopped: %s" % (e,))
-            screen.say("Close the app and open it again to try again.")
+            screen.stop("The install stopped: %s" % (e,))
+            screen.stop("Close the app and open it again to try again.")
             while True:
                 screen.wait(3600)
         kept = {k: v for k, v in requires.items() if pins.get(k.split("==")[0]) == k.split("==")[1]}
@@ -493,9 +518,7 @@ def _stop(current, screen, why):
     if current:
         toast(why)
         return use(current)
-    toast(why)
-    if screen.display is not None:
-        screen.say(why)
+    screen.stop(why)
     while True:
         screen.wait(3600)
 
@@ -530,9 +553,8 @@ def show_error(text):
     """Leave *text* on the screen, where a phone with no terminal can read it."""
     print(text)
     screen = Screen()
-    try:
-        screen.open()
-    except Exception:
+    screen.open()
+    if screen.display is None:
         toast(text.strip().splitlines()[-1])
     screen.say("Home couldn't start:")
     for line in text.strip().splitlines()[-12:]:

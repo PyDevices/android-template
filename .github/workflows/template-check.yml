@@ -4,8 +4,9 @@ name: Template check
 # Android SDK/NDK/buildozer toolchain (see android-runner's release_apk.yml
 # for what that costs) which is too heavy for a check that runs on every
 # push/PR to this template. This workflow only checks the things that don't
-# need that toolchain: script syntax, buildozer.spec parses, and every
-# package main.py installs on a phone has an Android wheel on PyPI today.
+# need that toolchain: script syntax, buildozer.spec parses, every package
+# main.py installs on a phone has an Android wheel on PyPI today, and an
+# update finishes with packages newer than main.py.
 
 # Documentation-only changes can't change this result, so they don't run it.
 on:
@@ -57,3 +58,6 @@ jobs:
         # The same resolution the phone makes, for an arm64 phone. It fails
         # when a package the apps need has no wheel the phone can install.
         run: python3 p4a_app/main.py --plan
+
+      - name: An update finishes whatever the new packages lack
+        run: python3 tests/test_update.py
