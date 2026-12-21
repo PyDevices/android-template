@@ -10,7 +10,7 @@ icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/icon.png
 version = 0.1.0
 # Only what pip can't install on the phone: Python, SDL2 (libSDL2.so for
-# usdl2), pip itself, pyjnius, and the packages PyPI has no Android wheel
+# main.py and omnipython-desktop), pip itself, pyjnius, and the packages PyPI has no Android wheel
 # of: numpy, Pillow and freetype-py (ttfio, so Home's icons), with p4a's
 # android module, which freetype-py finds its library through. main.py
 # installs omnipython-apps and the rest from PyPI when the app opens.

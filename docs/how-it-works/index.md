@@ -32,7 +32,9 @@ If the set differs from what's installed, it installs the display packages
 first, draws a line per package while pip installs the rest, then opens Home.
 Each install goes into a folder of its own under the app's storage, and
 becomes the one in use only when it's complete, so an install cut off half way
-leaves the last one working. With no network, the app opens what it has; the
+leaves the last one working. The packages can be newer than the APK, so if the
+progress lines can't be drawn with them, the install finishes without the
+lines. With no network, the app opens what it has; the
 very first launch waits for one, and says so.
 
 Two packages the apps can use have no Android wheel and no python-for-android
