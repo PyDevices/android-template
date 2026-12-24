@@ -47,6 +47,9 @@ android.extra_manifest_xml = %(source.dir)s/tv_features.xml
 
 # pip from its PyPI wheel, for main.py's installs on the phone.
 p4a.local_recipes = ../p4a_recipes
+# Java beside p4a's: the MidiTap that receives a USB or Bluetooth MIDI device's
+# notes for midiports.android.
+android.add_src = ../p4a_java
 
 [buildozer]
 log_level = 2
