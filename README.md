@@ -6,7 +6,8 @@ that installs Home and every app from PyPI the first time it opens, updates
 them each time after, and opens Home.
 
 To put OmniPython Apps on a phone without building anything, install the APK
-from the [latest release](https://github.com/PyDevices/android-template/releases/latest).
+from the newest entry on the
+[releases page](https://github.com/PyDevices/android-template/releases).
 If you only want to run a script on a phone, use `android.py`, which installs a
 prebuilt Runner
 ([how](https://github.com/PyDevices/omnipython/blob/main/docs/guides/run-on-android.md#staging-a-script-with-androidpy)).
