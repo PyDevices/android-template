@@ -31,7 +31,7 @@ android.archs = arm64-v8a,x86_64
 p4a.bootstrap = sdl2
 android.bootstrap = sdl2
 # mediaPlayback FGS + notifications (Android 14+/17 AudioHardening).
-android.permissions = INTERNET,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,WAKE_LOCK
+android.permissions = INTERNET,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,WAKE_LOCK,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
 # Keep-alive service so USAGE_MEDIA OpenSL is not silenced when hardened.
 # main.py is the service too: started as one, it only waits.
 services = mediaplayback:./main.py:foreground:foregroundServiceType=mediaPlayback
